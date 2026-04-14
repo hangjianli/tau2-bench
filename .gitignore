@@ -224,3 +224,4 @@ data/simulations/.credentials/
 
 # Cursor IDE
 .cursor/
+secrets/
