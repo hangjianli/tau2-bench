@@ -26,6 +26,7 @@ Usage:
 from __future__ import annotations
 
 import os
+import re
 import ssl
 import time
 from base64 import b64encode
@@ -287,15 +288,36 @@ def configure_litellm_for_gateway() -> None:
 # Model name remapping
 # ---------------------------------------------------------------------------
 
-def remap_model_for_gateway(model: str) -> str:
-    """Prefix a model name with ``azure/`` if not already prefixed.
+# Regex matching an OpenAI date-version suffix like "-2025-04-14" at end of name.
+_DATE_SUFFIX_RE = re.compile(r"-\d{4}-\d{2}-\d{2}$")
 
-    LiteLLM uses the ``azure/`` prefix to route calls through the Azure
-    OpenAI endpoint (which the WMT gateway emulates).
+
+def _strip_date_suffix(model: str) -> str:
+    """Strip trailing date suffix from model names.
+
+    The WMT gateway uses base deployment names (``gpt-4o``, ``gpt-5.2``)
+    rather than date-pinned versions (``gpt-4o-2024-08-06``).
 
     Examples::
 
-        "gpt-4.1-2025-04-14"       → "azure/gpt-4.1-2025-04-14"
+        "gpt-4.1-2025-04-14"       → "gpt-4.1"
+        "gpt-4.1-mini-2025-04-14"  → "gpt-4.1-mini"
+        "gpt-4o"                   → "gpt-4o"          (no-op)
+        "o4-mini-2025-04-16"       → "o4-mini"
+    """
+    return _DATE_SUFFIX_RE.sub("", model)
+
+
+def remap_model_for_gateway(model: str) -> str:
+    """Normalize and prefix a model name with ``azure/`` for the gateway.
+
+    LiteLLM uses the ``azure/`` prefix to route calls through the Azure
+    OpenAI endpoint (which the WMT gateway emulates).  Date suffixes are
+    stripped because the gateway uses base deployment names.
+
+    Examples::
+
+        "gpt-4.1-2025-04-14"       → "azure/gpt-4.1"
         "openai/gpt-4.1-mini"      → "azure/gpt-4.1-mini"
         "azure/gpt-4o"             → "azure/gpt-4o"          (no-op)
         "claude-opus-4-5"          → "claude-opus-4-5"       (non-OpenAI, skip)
@@ -310,6 +332,7 @@ def remap_model_for_gateway(model: str) -> str:
     # Only remap models that look like OpenAI / GPT deployments.
     openai_prefixes = ("gpt-", "o1-", "o3-", "o4-", "ft:", "text-")
     if any(model.startswith(p) for p in openai_prefixes):
+        model = _strip_date_suffix(model)
         return f"azure/{model}"
 
     return model
