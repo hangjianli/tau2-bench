@@ -39,6 +39,11 @@ from tau2.data_model.message import (
     UserMessage,
 )
 from tau2.environment.tool import Tool
+from tau2.utils.wmt_gateway import (
+    configure_litellm_for_gateway,
+    is_gateway_configured,
+    remap_model_for_gateway,
+)
 
 # Suppress Pydantic serialization warnings from LiteLLM
 # These occur due to type mismatches between streaming and non-streaming response types
@@ -52,6 +57,11 @@ warnings.filterwarnings(
 httpx_limits = httpx.Limits(max_keepalive_connections=5, max_connections=10)
 litellm.client_session = httpx.Client(limits=httpx_limits)
 litellm.aclient_session = httpx.AsyncClient(limits=httpx_limits)
+
+# Auto-configure WMT LLM Gateway when env vars are present.
+# This replaces the httpx clients above with gateway-aware ones.
+if is_gateway_configured():
+    configure_litellm_for_gateway()
 
 # Context variable to store the directory where LLM debug logs should be written
 llm_log_dir: ContextVar[Optional[Path]] = ContextVar("llm_log_dir", default=None)
@@ -378,6 +388,10 @@ def generate(
     validate_message_history(messages)
     if kwargs.get("num_retries") is None:
         kwargs["num_retries"] = DEFAULT_MAX_RETRIES
+
+    # Auto-remap model names to azure/ prefix when WMT gateway is active.
+    if is_gateway_configured():
+        model = remap_model_for_gateway(model)
 
     # Vertex AI Gemini 3 models require VERTEXAI_LOCATION="global"
     if model.startswith("vertex_ai/gemini-3") and not os.environ.get(
