@@ -104,6 +104,13 @@ def _build_sr3_headers(consumer_id: str, key_version: str = "1") -> dict[str, st
         "WM_SEC.AUTH_SIGNATURE": auth_sig.decode(),
         "WM_SVC.NAME": "WMTLLMGATEWAY",
         "WM_SVC.ENV": os.getenv("WMT_SVC_ENV", "stage"),
+        "WM_LLM_GW.USER_TYPE": os.getenv("WMT_USER_TYPE", "ASSOCIATE"),
+        "WM_LLM_GW.USER_NAME": os.getenv("WMT_USER_NAME", os.getenv("USER", "unknown")),
+        "WM_LLM_GW.USER_AGENT": os.getenv(
+            "WMT_USER_AGENT",
+            "tau2-bench/1.0",
+        ),
+        "WM_LLM_GW.USER_IP": os.getenv("WMT_USER_IP", "10.1.1.1"),
         "Content-Type": "application/json",
     }
 
