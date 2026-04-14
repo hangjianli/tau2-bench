@@ -904,4 +904,16 @@ def run_domain(config: RunConfig) -> Results:
     metrics = compute_metrics(simulation_results)
     ConsoleDisplay.display_agent_metrics(metrics)
 
+    # Generate HTML report alongside results.json
+    try:
+        from tau2.utils.results_html import generate_html_report
+
+        html_path = generate_html_report(save_path)
+        logger.info(f"HTML report saved to {html_path}")
+        ConsoleDisplay.console.print(
+            f"📊 HTML report: [link=file://{html_path}]{html_path}[/link]"
+        )
+    except Exception as exc:
+        logger.warning(f"Could not generate HTML report: {exc}")
+
     return simulation_results
